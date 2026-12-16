@@ -3,8 +3,6 @@ import { Route, Routes, Navigate, useLocation } from 'react-router-dom';
 import Dashboard from './pages/Dashboard.jsx';
 import Invoices from './pages/Invoices.jsx';
 import Settings from './pages/Settings.jsx';
-import DocumentConverter from './pages/DocumentConverter.jsx';
-import BackgroundRemover from './pages/BackgroundRemover.jsx';
 import Sidebar from './components/layout/Sidebar.jsx';
 import Topbar from './components/layout/Topbar.jsx';
 import CookieConsent from './components/CookieConsent.jsx';
@@ -35,8 +33,6 @@ function Workspace() {
             <Routes>
               <Route path="/" element={<Dashboard />} />
               <Route path="/invoices" element={<Invoices />} />
-              <Route path="/document-converter" element={<DocumentConverter />} />
-              <Route path="/background-remover" element={<BackgroundRemover />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="/settings/:section" element={<Settings />} />
               <Route path="*" element={<Navigate to="/" />} />
