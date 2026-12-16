@@ -60,6 +60,8 @@ npm run build     # vite build -> client/dist
 ```
 
 ## Deploy to Vercel
+**Access warning:** The tracker has no application-level sign-in or user isolation. Anyone who can reach the deployment can read, create, edit or delete shared business records. Restrict access at the hosting/network layer before connecting any production or preview deployment to confidential data. Use an isolated test database for previews. Turso credentials remain server-side. Historical account tables, if present, are left untouched; the application no longer creates or uses them.
+
 1. Push this folder to a Git repository (or use `vercel` CLI from this folder). Commit `package-lock.json`.
 2. Create a Turso database and token: `turso db create invoice-tracker`, `turso db show invoice-tracker --url`, `turso db tokens create invoice-tracker`.
 3. In Vercel: Add New Project, import the repository. Framework Preset: **Vite** or **Other**. The settings in `vercel.json` apply (build `npm run build`, output `client/dist`).
