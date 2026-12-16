@@ -4,7 +4,7 @@ on:
   pull_request:
   push:
     branches:
-      - feature/user-auth-email-verification
+      - main
 
 jobs:
   test-and-build:
@@ -23,7 +23,5 @@ jobs:
         run: npm install --no-package-lock --no-audit --no-fund
       - name: Build production frontend
         run: npm run build
-      - name: Test user authentication
-        run: npx vitest run server/tests/auth.test.js
       - name: Run full regression suite
         run: npm test

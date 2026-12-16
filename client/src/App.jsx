@@ -8,7 +8,6 @@ import BackgroundRemover from './pages/BackgroundRemover.jsx';
 import Sidebar from './components/layout/Sidebar.jsx';
 import Topbar from './components/layout/Topbar.jsx';
 import CookieConsent from './components/CookieConsent.jsx';
-import AuthGate from './auth/AuthGate.jsx';
 import { useStoredBool, useTheme } from './utils/theme.js';
 
 function Workspace() {
@@ -50,5 +49,5 @@ function Workspace() {
 }
 
 export default function App() {
-  return <><AuthGate><Workspace /></AuthGate><CookieConsent /></>;
+  return <><Workspace /><CookieConsent /></>;
 }
