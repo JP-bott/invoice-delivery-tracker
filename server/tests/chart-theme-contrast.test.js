@@ -5,6 +5,8 @@ const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
 describe('chart colors and tooltip contrast',()=>{
   const css=read('../../client/src/index.css');
   const page=read('../../client/src/pages/Dashboard.jsx');
+  const bar=read('../../client/src/components/dashboard/AdaptiveBarChart.jsx');
+  const pie=read('../../client/src/utils/statusPie.js');
   const tip=read('../../client/src/components/dashboard/DashboardTooltip.jsx');
   it('has distinct readable tooltip surfaces and text in both themes',()=>{
     const light=css.slice(css.indexOf(':root {'),css.indexOf('.dark {'));
@@ -20,7 +22,8 @@ describe('chart colors and tooltip contrast',()=>{
     expect(dark).not.toContain('--tooltip-bg: #eef0f4;');
   });
   it('uses consistent tooltip content and no default tooltip styles in the active dashboard',()=>{
-    expect(page).toContain('DashboardTooltip');
+    expect(bar).toContain('DashboardTooltip');
+    expect(page).toContain('InvoiceStatusPie');
     expect(page).not.toContain('<Tooltip ');
     expect(page).not.toContain('contentStyle={tipStyle}');
     expect(tip).toContain('var(--tooltip-fg)');
@@ -30,7 +33,7 @@ describe('chart colors and tooltip contrast',()=>{
   it('uses soft data colors and retains special high and low months',()=>{
     expect(page).toContain('var(--chart-positive)');
     expect(page).toContain('var(--chart-caution)');
-    expect(page).toContain('var(--chart-negative)');
+    expect(pie).toContain('var(--chart-negative)');
     expect(css).toContain('.recharts-bar-rectangle:hover');
   });
 });
