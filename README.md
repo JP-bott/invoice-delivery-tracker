@@ -40,6 +40,9 @@ npm run dev            # Vite only; it serves /api from the same function code
 ```
 With no `TURSO_DATABASE_URL`, development uses a local SQLite file `./local.db`. To use Turso locally, copy `.env.example` to `.env` and fill it in (Vite loads it).
 
+## Required delivery dates
+New and edited invoices require a valid delivery date on or after Date Issued. Due Date is calculated automatically as Delivery Date + 30 calendar days. The active dashboard groups invoices issued in the selected period as Upcoming, Paid or Past Due. Paid status no longer depends on delivery occurring within the period. Historical invoices missing dates remain intact: a dashboard review notice identifies them, and unpaid invoices without a known deadline are excluded from status groups but still contribute to financial totals. Enter the actual delivery date when correcting each record; no backfill is guessed.
+
 ## Database
 - Production database: **Turso (libSQL)**. Schema is created automatically and idempotently on the first request (`CREATE ... IF NOT EXISTS`). Existing databases receive only the nullable `due_date` column when it is missing; no records are dropped or rewritten.
 - Manual init: `npm run db:init`, or `turso db shell <db-name> < migrations/001_init.sql`.

@@ -14,7 +14,9 @@ describe('automatic delivery-based deadlines', () => {
     const valid = validateInvoice({ ...original, delivery_date: '2026-09-15', due_date: '2099-01-01' });
     expect(valid.errors).toEqual({});
     expect(valid.value.due_date).toBe('2026-10-15');
-    expect(validateInvoice({ ...original, due_date: '2026-01-01' }).value.due_date).toBe(null);
+    const missing = validateInvoice({ ...original, due_date: '2026-01-01' });
+    expect(missing.errors.delivery_date).toBeTruthy();
+    expect(missing.value.due_date).toBe(null);
     expect(validateInvoice({ ...original, delivery_date: '2026-09-16' }).value.due_date).toBe('2026-10-16');
   });
 });

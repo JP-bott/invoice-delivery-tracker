@@ -4,7 +4,7 @@ import { dashboardBounds, aggregateDashboard, classifyInvoice } from '../../shar
 const inv=(id,date_issued,amount_centavos,overrides={})=>({
   id, date_issued, amount_centavos, amount_paid_centavos:0,
   client_name:'Acme',product_service:'Service',due_date:'2026-10-20',
-  delivery_date:null,payment_status:'Pending',invoice_no:`SI-${id}`,...overrides,
+  delivery_date:date_issued,payment_status:'Pending',invoice_no:`SI-${id}`,...overrides,
 });
 describe('Manila period boundaries',()=>{
  it('handles month ends and leap years',()=>{
@@ -37,20 +37,25 @@ describe('dashboard aggregation',()=>{
   expect(report.highlights.topClients.map(x=>x.name)).toEqual(['B']);
   expect(report.highlights.lowestClients.map(x=>x.name)).toEqual(['A']);
  });
- it('handles unpaid overdue upcoming paid delivered and missing due dates',()=>{
+ it('classifies paid across delivery periods and flags legacy missing dates separately',()=>{
   const month=dashboardBounds('month','2026-10-27');
   const rows=[
     inv(1,'2026-10-02',10000,{due_date:'2026-10-26'}),
     inv(2,'2026-10-03',10000,{due_date:'2026-10-27'}),
     inv(3,'2026-10-04',10000,{payment_status:'Paid',amount_paid_centavos:10000,delivery_date:'2026-10-13'}),
-    inv(4,'2026-10-05',10000,{payment_status:'Paid',amount_paid_centavos:10000,delivery_date:null}),
-    inv(5,'2026-10-06',10000,{due_date:null}),
+    inv(4,'2026-10-05',10000,{payment_status:'Paid',amount_paid_centavos:10000,delivery_date:'2026-11-01',due_date:'2026-12-01'}),
+    inv(5,'2026-10-06',10000,{delivery_date:null,due_date:null}),
   ];
   const r=aggregateDashboard(rows,[],month);
-  expect(r.month.counts).toEqual({paid:1,upcoming:1,overdue:1,other:2});
+  expect(r.month.counts).toEqual({paid:2,upcoming:1,overdue:1});
+  expect(r.missingDelivery.map(x=>x.id)).toEqual([5]);
+  expect(r.kpis.invoiceCount).toBe(5);
+  expect(r.kpis.totalSales).toBe(500);
+  expect(r.quarter.status).toEqual({paid:2,unpaid:1,overdue:1});
   expect(r.month.aging[0].count).toBe(1);
   expect(r.kpis.collectionRate).toBe(40);
-  expect(classifyInvoice(rows[3],month.today,month.from,month.to)).toBe('other');
+  expect(classifyInvoice(rows[3],month.today)).toBe('paid');
+  expect(classifyInvoice(rows[4],month.today)).toBeNull();
  });
  it('ranks product quantity and sales separately without double counting a multi-item invoice',()=>{
   const r=aggregateDashboard([inv(1,'2026-10-02',30000)],

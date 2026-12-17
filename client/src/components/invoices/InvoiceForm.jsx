@@ -16,7 +16,7 @@ import InvoicePreview from './InvoicePreview.jsx';
 import ClientCombobox from './ClientCombobox.jsx';
 import { INVOICE_STEPS, invoiceStepIssue, firstInvoiceStepIssue, invoiceStepForError } from '../../utils/invoiceWizard.js';
 
-const required = new Set(['date_issued', 'client_name']);
+const required = new Set(['date_issued', 'client_name', 'delivery_date']);
 const TERMS = '30-days'; // display only: the server always saves 30-days
 const PREFIXES = ['SVI', 'SI'];
 const hiddenPaidStatuses = new Set(['Pending', 'No', 'Cancelled']);
@@ -235,7 +235,7 @@ export default function InvoiceForm({ form, setForm, errs, onSave, onCancel, pro
               describedBy={errs.client_name ? 'invoice-client_name-error' : undefined} onChange={(patch) => setForm({ ...form, ...patch })} />
             {error('client_name')}
           </div>
-          {field('delivery_date', 'Delivery Date', 'date')}
+          {field('delivery_date', 'Delivery Date', 'date', { min: form.date_issued || undefined })}
           <label className="label" htmlFor="invoice-due_date">
             <span className="mb-1.5 block">Due Date<span className="ml-1.5 text-xs font-normal text-fg-subtle">Calculated automatically</span></span>
             <input id="invoice-due_date" type="text" readOnly tabIndex={-1} aria-readonly="true" className="input bg-surface-2 text-fg-muted" value={calculatedDueDate} placeholder="Awaiting delivery date" />

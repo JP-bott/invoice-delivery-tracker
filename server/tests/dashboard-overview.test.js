@@ -9,7 +9,7 @@ beforeAll(async () => {
   const rows = [
     { date_issued: '2026-10-01', delivery_date: '2026-10-02', payment_status: 'Paid', amount_paid: 100 }, // paid
     { date_issued: '2026-10-02', delivery_date: '2026-12-10' }, // waiting
-    { date_issued: '2026-10-03' }, // no delivery, no due date
+    { date_issued: '2026-10-03', delivery_date: '2026-10-03' }, // simulate legacy missing dates below
     { date_issued: '2026-10-04', delivery_date: '2026-11-11', payment_status: 'Partially Paid', amount_paid: 50, client_name: 'Gamma' }, // late 10 days
     { date_issued: '2026-08-01', delivery_date: '2026-10-11' }, // late 41 days
     { date_issued: '2026-06-01', delivery_date: '2026-08-01' }, // late 112 days
@@ -20,6 +20,9 @@ beforeAll(async () => {
     const res = await handle({ method: 'POST', path: '/api/invoices', query: {}, body: { ...base, ...r } });
     if (res.status !== 201) throw new Error(`seed failed for ${r.date_issued}: ${JSON.stringify(res.body)}`);
   }
+  // Simulate an existing pre-validation invoice without dates, without weakening API validation.
+  const { getDb } = await import('../database/db.js');
+  await getDb().execute("UPDATE invoices SET delivery_date = NULL, due_date = NULL WHERE date_issued = '2026-10-03'");
 });
 const overview = async (query = {}) => (await handle({ method: 'GET', path: '/api/dashboard/invoice-overview', query: { asOf: '2026-12-21', ...query } })).body;
 

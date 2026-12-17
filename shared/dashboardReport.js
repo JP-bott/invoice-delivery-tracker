@@ -38,15 +38,13 @@ export function dashboardBounds(range, today) {
     label:range==='month'?'This Month':range==='quarter'?`This Quarter – Q${quarter}`:'This Year'};
 }
 export const elapsedDays = (from,to) => Math.max(0,Math.round((Date.parse(`${to}T00:00:00Z`)-Date.parse(`${from}T00:00:00Z`))/86400000));
-export function classifyInvoice(row,today,rangeFrom,rangeTo) {
+export function classifyInvoice(row,today) {
   if (row.payment_status === 'Cancelled') return 'excluded';
   const gross=cent(row.amount_centavos),received=cent(row.amount_paid_centavos);
   const paid=row.payment_status==='Paid'||(gross>0&&received>=gross);
-  if(paid) {
-    // Paid This Month is a CURRENT state, not a payment-date claim (no payment timestamp exists).
-    return row.delivery_date && row.delivery_date>=rangeFrom && row.delivery_date<=rangeTo ? 'paid' : 'other';
-  }
-  if(!row.due_date)return 'other';
+  if(paid)return 'paid';
+  // Legacy unpaid invoices without a known deadline need correction, not an invented status.
+  if(!row.delivery_date || !row.due_date)return null;
   return row.due_date<today?'overdue':'upcoming';
 }
 const rank = (entries,field='amount_centavos') =>
@@ -120,13 +118,16 @@ export function aggregateDashboard(rows=[],itemRows=[],bounds,previousQuarterCen
   const products=groupByName(salesItems,x=>x.name,x=>x.amount_centavos,x=>x.quantity);
   const rankedQuantity=rank(products,'quantity'),rankedRevenue=rank(products,'amount_centavos');
   const most=ties(products,'quantity','high'),least=ties(products,'quantity','low');
-  const counts={paid:0,upcoming:0,overdue:0,other:0};
-  const lists={paid:[],upcoming:[],overdue:[],other:[]};
-  const amounts={paid:0,upcoming:0,overdue:0,other:0};
+  const counts={paid:0,upcoming:0,overdue:0};
+  const lists={paid:[],upcoming:[],overdue:[]};
+  const missingDelivery=[];
+  const amounts={paid:0,upcoming:0,overdue:0};
   const aging=[{label:'1–7 days',count:0,amount:0},{label:'8–15 days',count:0,amount:0},
     {label:'16–30 days',count:0,amount:0},{label:'31+ days',count:0,amount:0}];
   for(const r of records) {
-    const classification=classifyInvoice(r,bounds.today,bounds.from,bounds.to);
+    const classification=classifyInvoice(r,bounds.today);
+    if(!r.delivery_date || !r.due_date)missingDelivery.push(record(r));
+    if(classification===null)continue;
     const pending=Math.max(0,cent(r.amount_centavos)-cent(r.amount_paid_centavos));
     counts[classification]++;
     // Unpaid categories show outstanding amounts; paid means received payments.
@@ -141,9 +142,9 @@ export function aggregateDashboard(rows=[],itemRows=[],bounds,previousQuarterCen
   lists.upcoming.sort((a,b)=>a.due_date.localeCompare(b.due_date)||a.id-b.id);
   lists.overdue.sort((a,b)=>a.due_date.localeCompare(b.due_date)||a.id-b.id);
   lists.paid.sort((a,b)=>String(b.delivery_date).localeCompare(String(a.delivery_date))||b.id-a.id);
-  const quarterPaid=records.filter(r=>r.payment_status==='Paid'||(cent(r.amount_centavos)>0&&cent(r.amount_paid_centavos)>=cent(r.amount_centavos))).length;
-  const quarterOverdue=records.filter(r=>classifyInvoice(r,bounds.today,bounds.from,bounds.to)==='overdue').length;
-  const quarterUnpaid=records.length-quarterPaid-quarterOverdue;
+  const quarterPaid=counts.paid;
+  const quarterOverdue=counts.overdue;
+  const quarterUnpaid=counts.upcoming;
   const delivered=records.filter(r=>Boolean(r.delivery_date)).length;
   const change=bounds.range==='quarter'?(previousQuarterCentavos===0?
     null:(billed-previousQuarterCentavos)/previousQuarterCentavos*100):null;
@@ -159,7 +160,7 @@ export function aggregateDashboard(rows=[],itemRows=[],bounds,previousQuarterCen
     clients:asMoney(clients).slice(0,10),
     productsByQuantity:asMoney(rankedQuantity).slice(0,10),
     productsBySales:asMoney(rankedRevenue).slice(0,10),
-    missingItemPrices:unpricedLineItems,
+    missingItemPrices:unpricedLineItems,missingDelivery,
     month:{counts,amounts:Object.fromEntries(Object.entries(amounts).map(([k,v])=>[k,pesos(v)])),
       lists,aging:aging.map(x=>({...x,amount:pesos(x.amount)}))},
     quarter:{status:{paid:quarterPaid,unpaid:quarterUnpaid,overdue:quarterOverdue},

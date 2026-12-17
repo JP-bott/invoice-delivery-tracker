@@ -13,7 +13,7 @@ const call = (method, url, body) => {
   return handle({ method, path: parsed.pathname, query: Object.fromEntries(parsed.searchParams), body });
 };
 const invoice = (payment_status = 'Pending', amount_paid = 0) => ({
-  date_issued: '2026-10-20', invoice_prefix: 'SI', client_name: 'Timeline Customer',
+  date_issued: '2026-10-20', delivery_date: '2026-10-20', invoice_prefix: 'SI', client_name: 'Timeline Customer',
   items: [{ product_service: 'Software', quantity: 1, unit_cost: '1000' }],
   payment_status, amount_paid,
 });

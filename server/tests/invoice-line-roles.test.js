@@ -14,7 +14,7 @@ const descriptions = [
   { text: '1 yr (Oct 30, 2026 - Oct 30, 2027)', after_item: 1, is_priced: true, quantity: '1', unit_cost: '1000' },
   { text: '1 yr (Nov 1, 2026 - Nov 1, 2027)', after_item: 1, is_priced: true, quantity: '5', unit_cost: '1000' },
 ];
-const base = { date_issued: '2026-10-30', invoice_prefix: 'SI', client_name: 'Test', payment_status: 'Pending', amount_paid: 0 };
+const base = { date_issued: '2026-10-30', delivery_date: '2026-10-30', invoice_prefix: 'SI', client_name: 'Test', payment_status: 'Pending', amount_paid: 0 };
 
 describe('invoice title rows and billable descriptions', () => {
   it('computes zero for a title and invoices supporting specifications exactly once', () => {

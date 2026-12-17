@@ -34,7 +34,8 @@ export function invoiceStepIssue(form, step, fields = []) {
   }
   if (step === 1) {
     if (!filled(form.client_name)) return issue('Choose or enter the client name.', 'invoice-client_name');
-    if (form.delivery_date && !validDate(form.delivery_date)) return issue('Enter a valid delivery date.', 'invoice-delivery_date');
+    if (!filled(form.delivery_date)) return issue('Delivery Date is required.', 'invoice-delivery_date');
+    if (!validDate(form.delivery_date)) return issue('Enter a valid delivery date.', 'invoice-delivery_date');
     if (form.delivery_date && validDate(form.date_issued) && form.delivery_date < form.date_issued) {
       return issue('Delivery Date cannot be before Date Issued.', 'invoice-delivery_date');
     }
