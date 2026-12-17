@@ -25,7 +25,7 @@ async function request(method, url, body, origin = 'http://localhost:5173') {
 
 describe('workspace without application sign-in', () => {
   it('allows reading and creating invoices without a session or authentication cookie', async () => {
-    const invoice = { date_issued: '2026-11-10', invoice_prefix: 'SI', client_name: 'Example Client', product_service: 'IT Services', amount: 100, payment_status: 'Pending', amount_paid: 0 };
+    const invoice = { date_issued: '2026-11-10', delivery_date: '2026-11-10', invoice_prefix: 'SI', client_name: 'Example Client', product_service: 'IT Services', amount: 100, payment_status: 'Pending', amount_paid: 0 };
     expect((await request('GET', '/api/invoices')).status).toBe(200);
     const created = await request('POST', '/api/invoices', invoice);
     expect(created.status).toBe(201);

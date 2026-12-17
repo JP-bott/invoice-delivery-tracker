@@ -15,7 +15,7 @@ const descriptions = [
   { after_item: 1, text: 'Five seats', is_priced: true, unit_cost: '1000', quantity: '5' },
   { after_item: 2, text: 'Second product note' },
 ];
-const base = { date_issued: '2026-10-30', invoice_prefix: 'SI', client_name: 'Client', payment_status: 'Pending', amount_paid: 0 };
+const base = { date_issued: '2026-10-30', delivery_date: '2026-10-30', invoice_prefix: 'SI', client_name: 'Client', payment_status: 'Pending', amount_paid: 0 };
 describe('invoice visual ordering, product groups and blank spaces', () => {
   it('preserves group ordering and moves a complete product section', () => {
     const moved = moveProductGroup(products, descriptions, 0, 1);

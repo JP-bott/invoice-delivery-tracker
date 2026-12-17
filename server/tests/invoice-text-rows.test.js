@@ -14,7 +14,7 @@ beforeAll(async () => {
   ({ handle } = await import('../handler.js'));
 });
 const call = (method, route, body) => handle({ method, path: route, body });
-const payload = (extra = {}) => ({ invoice_prefix: 'SVI', date_issued: '2026-10-01', client_name: 'Acme', payment_status: 'Pending', amount_paid: 0,
+const payload = (extra = {}) => ({ invoice_prefix: 'SVI', date_issued: '2026-10-01', delivery_date: '2026-10-01', client_name: 'Acme', payment_status: 'Pending', amount_paid: 0,
   items: [{ product_service: 'IT Services', unit_cost: 200, quantity: 2 }, { product_service: 'Office Supplies', unit_cost: 50, quantity: 1 }], ...extra });
 const texts = [
   { text: 'Project: Systems Upgrade', after_item: 0 },

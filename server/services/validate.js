@@ -135,10 +135,9 @@ export function validateInvoice(b = {}, ctx = {}) {
     else if (s === 'Partially Paid' && !(paid > 0 && paid < amt)) e.amount_paid = 'Must be between 0 and amount when Partially Paid';
     else if (s === 'Paid' && paid !== amt) e.amount_paid = 'Must equal amount when Paid';
   }
-  if (v.delivery_date) {
-    if (!dateOk(v.delivery_date)) e.delivery_date = 'Invalid date';
-    else if (v.delivery_date < v.date_issued) e.delivery_date = 'Cannot be earlier than Date Issued';
-  }
+  if (!v.delivery_date) e.delivery_date = 'Delivery Date is required';
+  else if (!dateOk(v.delivery_date)) e.delivery_date = 'Invalid date';
+  else if (v.delivery_date < v.date_issued) e.delivery_date = 'Cannot be earlier than Date Issued';
   // Ignore any user-supplied due date. Delivery sets the contractual deadline.
   v.due_date = dueDateFromDelivery(v.delivery_date);
   v.amount_centavos = amt; v.amount_paid_centavos = paid;

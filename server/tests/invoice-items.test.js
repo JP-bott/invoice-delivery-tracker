@@ -15,7 +15,7 @@ beforeAll(async () => {
 });
 const call = (method, url, body) => { const u = new URL(url, 'http://x'); return handle({ method, path: u.pathname, query: Object.fromEntries(u.searchParams), body }); };
 const GET = (u) => call('GET', u); const POST = (u, b) => call('POST', u, b); const PUT = (u, b) => call('PUT', u, b); const DEL = (u) => call('DELETE', u);
-const base = { invoice_prefix: 'SVI', date_issued: '2026-10-01', client_name: 'Acme', amount: 500, payment_status: 'Pending', amount_paid: 0 };
+const base = { invoice_prefix: 'SVI', date_issued: '2026-10-01', delivery_date: '2026-10-01', client_name: 'Acme', amount: 500, payment_status: 'Pending', amount_paid: 0 };
 const inv = (extra = {}) => ({ ...base, ...extra });
 const two = [{ product_service: 'Cement', unit_cost: '30', quantity: '10' }, { product_service: 'IT Services', unit_cost: '80', quantity: '2.5' }]; // 300 + 200 = 500 (matches base)
 

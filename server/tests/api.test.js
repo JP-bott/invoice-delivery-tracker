@@ -12,7 +12,7 @@ beforeAll(async () => {
 });
 const call = (method, url, body) => { const u = new URL(url, 'http://x'); return handle({ method, path: u.pathname, query: Object.fromEntries(u.searchParams), body }); };
 const GET = (u) => call('GET', u); const POST = (u, b) => call('POST', u, b); const PUT = (u, b) => call('PUT', u, b); const DEL = (u) => call('DELETE', u);
-const base = { date_issued: '2026-10-01', invoice_prefix: 'SVI', client_name: 'A', product_service: 'P', amount: 1250.75, payment_status: 'Pending', amount_paid: 0 };
+const base = { date_issued: '2026-10-01', delivery_date: '2026-10-02', invoice_prefix: 'SVI', client_name: 'A', product_service: 'P', amount: 1250.75, payment_status: 'Pending', amount_paid: 0 };
 
 describe('money', () => {
   it('converts safely', () => { expect(toCentavos(1250.75)).toBe(125075); expect(toCentavos('0.1')).toBe(10); });
@@ -42,13 +42,22 @@ describe('invoices API', () => {
   it('CRUD; automatic and manually edited numbers work while terms stay fixed', async () => {
     const c = await POST('/api/invoices', base); expect(c.status).toBe(201);
     expect(c.body.invoice_no).toBe('SVI - 0001'); expect(c.body.terms).toBe('30-days');
-    expect(c.body.outstanding).toBe(1250.75); expect(c.body.deliveryStatus).toBe('Pending');
+    expect(c.body.outstanding).toBe(1250.75); expect(c.body.deliveryStatus).toBe('Delivered');
     const o = await POST('/api/invoices', { ...base, invoice_no: 'SVI - 0020', terms: '60-days' });
     expect(o.status).toBe(201); expect(o.body.invoice_no).toBe('SVI - 0020'); expect(o.body.terms).toBe('30-days');
     const u = await PUT(`/api/invoices/${o.body.id}`, { ...base, invoice_no: 'SVI - 0025', terms: 'COD' });
     expect(u.status).toBe(200); expect(u.body.invoice_no).toBe('SVI - 0025'); expect(u.body.terms).toBe('30-days');
     expect((await GET('/api/invoices/9999')).status).toBe(404);
     expect((await DEL(`/api/invoices/${o.body.id}`)).status).toBe(204);
+  });
+  it('rejects missing delivery dates on create and edit without mutating the record', async () => {
+    const missing = await POST('/api/invoices', { ...base, delivery_date: '' });
+    expect(missing.status).toBe(422);
+    expect(missing.body.error.fields.delivery_date).toBeTruthy();
+    const rejected = await PUT('/api/invoices/1', { ...base, delivery_date: null });
+    expect(rejected.status).toBe(422);
+    expect(rejected.body.error.fields.delivery_date).toBeTruthy();
+    expect((await GET('/api/invoices/1')).body.delivery_date).toBe(base.delivery_date);
   });
   it('validation errors are 422 with fields', async () => {
     const r = await POST('/api/invoices', { ...base, invoice_prefix: '' }); expect(r.status).toBe(422); expect(r.body.error.fields.invoice_prefix).toBeTruthy();
@@ -117,12 +126,12 @@ describe('invoices API', () => {
   it('keeps dashboard metrics synchronized through invoice lifecycle changes', async () => {
     const query = 'dateFrom=2026-10-15&dateTo=2026-10-20';
     const before = (await GET(`/api/dashboard/summary?${query}`)).body;
-    const created = await POST('/api/invoices', { ...base, date_issued: '2026-10-16', product_service: 'Sync Service', amount: '1,000.00', amount_paid: 0 });
+    const created = await POST('/api/invoices', { ...base, date_issued: '2026-10-16', delivery_date: '2026-10-16', product_service: 'Sync Service', amount: '1,000.00', amount_paid: 0 });
     expect(created.status).toBe(201);
     let summary = (await GET(`/api/dashboard/summary?${query}`)).body;
     expect(summary.totalInvoices).toBe(before.totalInvoices + 1);
     expect(summary.totalValue).toBeCloseTo(before.totalValue + 1000);
-    const updated = await PUT(`/api/invoices/${created.body.id}`, { ...base, date_issued: '2026-10-16', product_service: 'Updated Service', amount: '2,000.00', amount_paid: '2,000.00', payment_status: 'Paid' });
+    const updated = await PUT(`/api/invoices/${created.body.id}`, { ...base, date_issued: '2026-10-16', delivery_date: '2026-10-16', product_service: 'Updated Service', amount: '2,000.00', amount_paid: '2,000.00', payment_status: 'Paid' });
     expect(updated.status).toBe(200);
     summary = (await GET(`/api/dashboard/summary?${query}`)).body;
     expect(summary.totalValue).toBeCloseTo(before.totalValue + 2000);

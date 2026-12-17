@@ -16,6 +16,8 @@ describe('invoice stepper validation', () => {
   it('validates one category at a time', () => {
     expect(invoiceStepIssue({ ...valid(), date_issued: '' }, 0).focusId).toBe('invoice-date_issued');
     expect(invoiceStepIssue({ ...valid(), client_name: '' }, 1).focusId).toBe('invoice-client_name');
+    expect(firstInvoiceStepIssue({ ...valid(), delivery_date: '' })).toMatchObject({ step: 1, focusId: 'invoice-delivery_date' });
+    expect(invoiceStepIssue({ ...valid(), delivery_date: '2026-10-29' }, 1).focusId).toBe('invoice-delivery_date');
     expect(invoiceStepIssue({ ...valid(), items: [{ product_service: '', unit_cost: '', quantity: '1' }] }, 2).step).toBeUndefined();
     expect(invoiceStepIssue({ ...valid(), text_rows: [{ text: '', after_item: 0 }] }, 2).focusId).toBe('invoice-text-row-0');
     expect(invoiceStepIssue({ ...valid(), payment_status: 'Paid' }, 3).message).toMatch(/Paid requires/);
