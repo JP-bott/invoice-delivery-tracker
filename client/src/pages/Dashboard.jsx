@@ -31,11 +31,11 @@ function Tile({title,value,subtitle,tone='brand',onClick}) {
 const ChartBox=({title,description,children,className=''})=><section className={`card card-pad min-w-0 ${className}`}><h2 className="section-title">{title}</h2>{description&&<p className="mt-1 text-xs text-fg-muted">{description}</p>}<div className="mt-4">{children}</div></section>;
 const Empty=({label='No invoices in this period'})=><EmptyState compact icon={BarChart3} title={label} description="Records will appear here when invoices are added."/>;
 const List=({rows=[],onOpen,empty='No matching invoices'})=><div className="max-h-72 overflow-auto">{!rows.length?<Empty label={empty}/>:<table className="w-full min-w-[360px] text-left text-sm"><thead><tr className="border-b border-line text-xs text-fg-muted"><th className="p-2">Invoice</th><th className="p-2">Client</th><th className="p-2">Due / Delivered</th><th className="p-2 text-right">Amount</th></tr></thead><tbody>{rows.map(row=><tr key={row.id} className="border-b border-line/50"><td className="p-2"><button className="font-medium text-brand-ink hover:underline" onClick={()=>onOpen(row)}>{row.invoice_no}</button></td><td className="max-w-[160px] truncate p-2">{row.client_name}</td><td className="p-2 text-xs text-fg-muted">{row.due_date||row.delivery_date||'—'}</td><td className="p-2 text-right tabular-nums">{currency(row.outstanding||row.amount_paid)}</td></tr>)}</tbody></table>}</div>;
-function MoneyBars({items=[],dataKey='value',horizontal=false,max=10,formatter,integer=false}) {
+function MoneyBars({items=[],dataKey='value',horizontal=false,max=10,formatter,integer=false,ariaLabel,seriesName}) {
  const data=items.slice(0,max);
  if(!data.length)return <Empty/>;
- return <AdaptiveBarChart data={data} labelKey={horizontal?'name':'label'} horizontal={horizontal} ariaLabel={`Bar chart of ${dataKey}`} formatter={formatter||(dataKey==='quantity'?asNumber:currency)} integer={integer}
-   series={[{key:dataKey,color:(_row,index)=>colors[index%colors.length]}]}/>;
+ return <AdaptiveBarChart data={data} labelKey={horizontal?'name':'label'} horizontal={horizontal} ariaLabel={ariaLabel||`Bar chart of ${dataKey}`} formatter={formatter||(dataKey==='quantity'?asNumber:currency)} integer={integer}
+   series={[{key:dataKey,name:seriesName||(dataKey==='quantity'?'Quantity':'Sales'),color:(_row,index)=>colors[index%colors.length]}]}/>;
 }
 const statusDetails=(d,type)=>({title:type==='paid'?'Paid invoices':type==='overdue'?'Past due invoices':'Upcoming invoices',records:d.month.lists[type]});
 const statusChart=(d,onDetails)=><InvoiceStatusPie counts={d.month.counts} periodLabel={d.period.label} onDetails={type=>onDetails(statusDetails(d,type))}/>;
@@ -54,10 +54,10 @@ function YearView({d,open,onDetails}) {
  <AdaptiveBarChart data={months} height={290} ariaLabel="Monthly sales column chart" formatter={currency} series={[{key:'value',name:'Sales',color:m=>highKeys.has(m.key)?'var(--chart-positive)':lowKeys.has(m.key)?'var(--chart-caution)':'var(--chart-1)'}]}/>
  <div className="mt-3 flex flex-wrap gap-3 text-xs text-fg-muted"><span className="text-success-ink">Highest: {names(best)} · {best.length?currency(best[0].value):'—'}</span><span className="text-warning-ink">Lowest: {names(low)} · {low.length?currency(low[0].value):'—'}</span></div></ChartBox>
  <div className="grid gap-4 lg:grid-cols-2">
- <ChartBox title="Top clients by sales"><MoneyBars items={d.clients} horizontal/><p className="mt-2 text-xs text-fg-muted">Top: {names(d.highlights.topClients)} · Lowest: {names(d.highlights.lowestClients)}</p></ChartBox>
- <ChartBox title="Products & services by quantity"><MoneyBars items={d.productsByQuantity} dataKey="quantity" horizontal/><p className="mt-2 text-xs text-fg-muted">Most availed: {names(d.highlights.mostAvailed)} · Least availed: {names(d.highlights.leastAvailed)}</p></ChartBox>
+ <ChartBox title="Top clients by sales"><MoneyBars items={d.clients} ariaLabel="Client sales ranking" horizontal/><p className="mt-2 text-xs text-fg-muted">Top: {names(d.highlights.topClients)} · Lowest: {names(d.highlights.lowestClients)}</p></ChartBox>
+ <ChartBox title="Products & services by quantity"><MoneyBars items={d.productsByQuantity} ariaLabel="Product and service quantity ranking" dataKey="quantity" horizontal/><p className="mt-2 text-xs text-fg-muted">Most availed: {names(d.highlights.mostAvailed)} · Least availed: {names(d.highlights.leastAvailed)}</p></ChartBox>
  </div>
- <ChartBox title="Products & services by sales value"><MoneyBars items={d.productsBySales} horizontal/>{d.missingItemPrices>0&&<p className="mt-2 text-xs text-warning-ink">{d.missingItemPrices} older line items have no saved price; those amounts cannot be allocated.</p>}</ChartBox>
+ <ChartBox title="Products & services by sales value"><MoneyBars items={d.productsBySales} ariaLabel="Product and service sales ranking" horizontal/>{d.missingItemPrices>0&&<p className="mt-2 text-xs text-warning-ink">{d.missingItemPrices} older line items have no saved price; those amounts cannot be allocated.</p>}</ChartBox>
  </div>;
 }
 function MonthView({d,open,onDetails}) {
@@ -72,7 +72,7 @@ function MonthView({d,open,onDetails}) {
  </div>
  <div className="grid gap-4 lg:grid-cols-2">
  {statusChart(d,onDetails)}
- <ChartBox title="Past due aging" description="Unpaid invoices, grouped by days overdue"><MoneyBars items={m.aging.map(x=>({...x,label:x.label,value:x.count}))} formatter={asNumber} integer/></ChartBox>
+ <ChartBox title="Past due aging" description="Unpaid invoices, grouped by days overdue"><MoneyBars items={m.aging.map(x=>({...x,label:x.label,value:x.count}))} formatter={asNumber} integer ariaLabel="Past due aging by days overdue" seriesName="Invoices"/></ChartBox>
  </div>
  <div className="grid gap-4 lg:grid-cols-2">
  <ChartBox title={`Upcoming invoices · ${c.upcoming}`}><List rows={m.lists.upcoming} onOpen={x=>open({q:x.invoice_no})}/></ChartBox>
@@ -93,8 +93,8 @@ function QuarterView({d,open,onDetails}) {
  <div className="grid gap-4 lg:grid-cols-2">
  <ChartBox title="Monthly sales this quarter"><AdaptiveBarChart data={d.monthly} ariaLabel="Monthly sales bars with best month highlighted" formatter={currency} series={[{key:'value',name:'Sales',color:m=>d.highlights.bestMonths.some(best=>best.key===m.key)?'var(--chart-positive)':'var(--chart-1)'}]}/><p className="mt-2 text-xs text-success-ink">Best: {names(d.highlights.bestMonths)}</p></ChartBox>
  <ChartBox title="Billed vs Collected"><AdaptiveBarChart data={d.monthly} ariaLabel="Monthly billed and collected comparison" formatter={currency} legend series={[{key:'value',name:'Billed',fill:'var(--chart-1)'},{key:'collected',name:'Collected',fill:'var(--chart-positive)'}]}/></ChartBox>
- <ChartBox title="Top 5 clients"><MoneyBars items={d.clients} horizontal max={5}/></ChartBox>
- <ChartBox title="Top products & services"><MoneyBars items={d.productsBySales} horizontal max={5}/></ChartBox>
+ <ChartBox title="Top 5 clients"><MoneyBars items={d.clients} ariaLabel="Client sales ranking" horizontal max={5}/></ChartBox>
+ <ChartBox title="Top products & services"><MoneyBars items={d.productsBySales} ariaLabel="Product and service sales ranking" horizontal max={5}/></ChartBox>
  {statusChart(d,onDetails)}
  <ChartBox title="Delivery progress"><div className="grid grid-cols-2 gap-3"><Tile title="Delivered" value={q.delivery.delivered} tone="success" onClick={()=>open({dateFrom:d.period.from,dateTo:d.period.to,deliveryStatus:'Delivered'})}/><Tile title="Pending" value={q.delivery.pending} onClick={()=>open({dateFrom:d.period.from,dateTo:d.period.to,deliveryStatus:'Pending'})}/></div></ChartBox>
  </div>
