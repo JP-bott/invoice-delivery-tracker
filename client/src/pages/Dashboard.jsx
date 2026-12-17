@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { BarChart3, CalendarDays, RefreshCw } from 'lucide-react';
 import Modal from '../components/Modal.jsx';
-import DashboardTooltip from '../components/dashboard/DashboardTooltip.jsx';
-import { Cell, Legend, Pie, PieChart, ResponsiveContainer } from 'recharts';
+import InvoiceStatusPie from '../components/dashboard/InvoiceStatusPie.jsx';
 import AdaptiveBarChart from '../components/dashboard/AdaptiveBarChart.jsx';
 import { api, peso, qs } from '../utils/api.js';
 import { today } from '../utils/dates.js';
@@ -38,8 +37,10 @@ function MoneyBars({items=[],dataKey='value',horizontal=false,max=10,formatter,i
  return <AdaptiveBarChart data={data} labelKey={horizontal?'name':'label'} horizontal={horizontal} ariaLabel={`Bar chart of ${dataKey}`} formatter={formatter||(dataKey==='quantity'?asNumber:currency)} integer={integer}
    series={[{key:dataKey,color:(_row,index)=>colors[index%colors.length]}]}/>;
 }
+const statusDetails=(d,type)=>({title:type==='paid'?'Paid invoices':type==='overdue'?'Past due invoices':'Upcoming invoices',records:d.month.lists[type]});
+const statusChart=(d,onDetails)=><InvoiceStatusPie counts={d.month.counts} periodLabel={d.period.label} onDetails={type=>onDetails(statusDetails(d,type))}/>;
 const names=xs=>xs.map(x=>x.label||x.name).join(', ')||'—';
-function YearView({d,open}) {
+function YearView({d,open,onDetails}) {
  const months=d.monthly;const best=d.highlights.bestMonths;const low=d.highlights.lowestMonths;
  const highKeys=new Set(best.map(x=>x.key)),lowKeys=new Set(low.map(x=>x.key));
  return <div className="space-y-4">
@@ -48,6 +49,7 @@ function YearView({d,open}) {
  <Tile title="Best month" value={names(best)} subtitle={best.length?currency(best[0].value):'—'} tone="success"/>
  <Tile title="Top client" value={names(d.highlights.topClients)} subtitle={d.highlights.topClients.length?currency(d.highlights.topClients[0].value):'—'}/>
  </div>
+ {statusChart(d,onDetails)}
  <ChartBox title="Monthly Sales" description="Total sales by month, including months with zero sales">
  <AdaptiveBarChart data={months} height={290} ariaLabel="Monthly sales column chart" formatter={currency} series={[{key:'value',name:'Sales',color:m=>highKeys.has(m.key)?'var(--chart-positive)':lowKeys.has(m.key)?'var(--chart-caution)':'var(--chart-1)'}]}/>
  <div className="mt-3 flex flex-wrap gap-3 text-xs text-fg-muted"><span className="text-success-ink">Highest: {names(best)} · {best.length?currency(best[0].value):'—'}</span><span className="text-warning-ink">Lowest: {names(low)} · {low.length?currency(low[0].value):'—'}</span></div></ChartBox>
@@ -60,11 +62,7 @@ function YearView({d,open}) {
 }
 function MonthView({d,open,onDetails}) {
  const m=d.month,c=m.counts,a=m.amounts;
- const donut=[{name:'Upcoming',value:c.upcoming,color:'var(--chart-1)'},{name:'Past Due',value:c.overdue,color:'var(--chart-negative)'},{name:'Paid',value:c.paid,color:'var(--chart-positive)'}];
- const go=(type)=>onDetails({
-   title:type==='paid'?'Paid invoices':type==='overdue'?'Past due invoices':'Upcoming invoices',
-   records:m.lists[type],
- });
+ const go=type=>onDetails(statusDetails(d,type));
  return <div className="space-y-4">
  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
  <Tile title="Collection Rate" value={`${asNumber(d.kpis.collectionRate)}%`} subtitle="Recorded payments ÷ billed amount"/>
@@ -73,9 +71,7 @@ function MonthView({d,open,onDetails}) {
  <Tile title="Paid Invoices" value={asNumber(c.paid)} subtitle={currency(a.paid)+' collected'} tone="success" onClick={()=>go('paid')}/>
  </div>
  <div className="grid gap-4 lg:grid-cols-2">
- <ChartBox title="Invoice status breakdown" description="Current payment status of invoices issued in the selected period.">
- <div className="h-[260px]" role="img" aria-label="Invoice status donut"><ResponsiveContainer><PieChart><Pie data={donut.filter(x=>x.value>0)} dataKey="value" nameKey="name" innerRadius={62} outerRadius={90} paddingAngle={2} onClick={e=>go(String(e.name)==='Paid'?'paid':String(e.name)==='Past Due'?'overdue':'upcoming')}>{donut.filter(x=>x.value>0).map(x=><Cell key={x.name} fill={x.color}/>)}</Pie><DashboardTooltip/><Legend/></PieChart></ResponsiveContainer></div>
- <div className="flex flex-wrap gap-2">{donut.map(x=><button key={x.name} type="button" onClick={()=>go(x.name==='Paid'?'paid':x.name==='Past Due'?'overdue':'upcoming')} className="btn btn-secondary btn-sm">{x.name}: {x.value}</button>)}</div></ChartBox>
+ {statusChart(d,onDetails)}
  <ChartBox title="Past due aging" description="Unpaid invoices, grouped by days overdue"><MoneyBars items={m.aging.map(x=>({...x,label:x.label,value:x.count}))} formatter={asNumber} integer/></ChartBox>
  </div>
  <div className="grid gap-4 lg:grid-cols-2">
@@ -85,7 +81,7 @@ function MonthView({d,open,onDetails}) {
  <ChartBox title={`Paid invoices · ${c.paid}`} description="Based on current payment status of invoices issued this month; payment dates are not stored."><List rows={m.lists.paid} onOpen={x=>open({q:x.invoice_no})}/></ChartBox>
  </div>;
 }
-function QuarterView({d,open}) {
+function QuarterView({d,open,onDetails}) {
  const q=d.quarter,delta=d.kpis.quarterChangePercent;
  return <div className="space-y-4">
  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -99,11 +95,7 @@ function QuarterView({d,open}) {
  <ChartBox title="Billed vs Collected"><AdaptiveBarChart data={d.monthly} ariaLabel="Monthly billed and collected comparison" formatter={currency} legend series={[{key:'value',name:'Billed',fill:'var(--chart-1)'},{key:'collected',name:'Collected',fill:'var(--chart-positive)'}]}/></ChartBox>
  <ChartBox title="Top 5 clients"><MoneyBars items={d.clients} horizontal max={5}/></ChartBox>
  <ChartBox title="Top products & services"><MoneyBars items={d.productsBySales} horizontal max={5}/></ChartBox>
- <ChartBox title="Invoice status mix"><div className="h-[230px]" role="img" aria-label="Quarterly paid unpaid and overdue invoice donut">
- <ResponsiveContainer><PieChart><Pie data={Object.entries(q.status).filter(([,value])=>value>0).map(([name,value])=>({name:name==='unpaid'?'Upcoming':name==='overdue'?'Past Due':'Paid',value}))} dataKey="value" nameKey="name" innerRadius={50} outerRadius={78}>
- {Object.entries(q.status).filter(([,value])=>value>0).map(([name])=><Cell key={name} fill={name==='paid'?'var(--chart-positive)':name==='overdue'?'var(--chart-negative)':'var(--chart-1)'}/>)}
- </Pie><DashboardTooltip/><Legend/></PieChart></ResponsiveContainer></div>
- <div className="mt-2 flex flex-wrap gap-2">{Object.entries(q.status).map(([key,n])=><span key={key} className="rounded-lg bg-surface-2 px-3 py-1.5 text-xs capitalize text-fg-muted" >{key==='unpaid'?'Upcoming':key==='overdue'?'Past Due':'Paid'}: {n}</span>)}</div></ChartBox>
+ {statusChart(d,onDetails)}
  <ChartBox title="Delivery progress"><div className="grid grid-cols-2 gap-3"><Tile title="Delivered" value={q.delivery.delivered} tone="success" onClick={()=>open({dateFrom:d.period.from,dateTo:d.period.to,deliveryStatus:'Delivered'})}/><Tile title="Pending" value={q.delivery.pending} onClick={()=>open({dateFrom:d.period.from,dateTo:d.period.to,deliveryStatus:'Pending'})}/></div></ChartBox>
  </div>
  </div>;
@@ -139,10 +131,10 @@ export default function Dashboard(){
  {filterDefs.filter(f=>f.enabled).map(def=><DashboardFilter key={def.key} def={def} value={def.key==='dateRange'?selected:(search.get(def.key)||'')} onChange={value=>choose(def.key,value)} opts={opts} bounds={bounds}/>)}
  </div>
  {error&&<div role="alert" className="rounded-lg border border-danger/30 bg-danger-soft p-3 text-sm text-danger-ink">{error}</div>}
- {loading?<Loading/>:!d?<Empty label="Could not load dashboard"/>:d.kpis.invoiceCount===0?<div className="card card-pad"><Empty label="No invoices in this period"/></div>:
+ {loading?<Loading/>:!d?<Empty label="Could not load dashboard"/>:d.kpis.invoiceCount===0?<><div className="card card-pad"><Empty label="No invoices in this period"/></div>{statusChart(d,setDetails)}</>:
  selected==='month'?<MonthView key="month" d={d} open={open} onDetails={setDetails}/>:
- selected==='quarter'?<QuarterView key="quarter" d={d} open={open}/>:
- <YearView key="year" d={d} open={open}/>}
+ selected==='quarter'?<QuarterView key="quarter" d={d} open={open} onDetails={setDetails}/>:
+ <YearView key="year" d={d} open={open} onDetails={setDetails}/>}
  {d?.missingDelivery?.length>0&&<div role="status" className="rounded-lg border border-line bg-surface-2 p-3 text-sm text-fg-muted"><strong className="text-warning-ink">{d.missingDelivery.length} existing invoice(s) need delivery date review.</strong> Missing dates are not invented. Unpaid records without a confirmed due date are excluded from the three status groups, but remain in financial totals. <button type="button" className="font-medium text-brand-ink underline" onClick={()=>setDetails({title:"Invoices needing delivery date review",records:d.missingDelivery})}>Review invoices</button></div>}
  {details&&<Modal title={details.title} description="Invoices in the selected period" width="max-w-3xl" onClose={()=>setDetails(null)} footer={<button type="button" className="btn btn-secondary" onClick={()=>setDetails(null)}>Close</button>}>
  <List rows={details.records} onOpen={row=>open({q:row.invoice_no})}/>
