@@ -24,3 +24,19 @@ export function shortenChartLabel(label, maxLength) {
   const chars = Array.from(String(label ?? ''));
   return chars.length <= maxLength ? chars.join('') : chars.slice(0, Math.max(0, maxLength - 1)).join('') + '…';
 }
+
+// Highlighting is visual only; a focused series never disappears from the data or scale.
+export function chartMarkOpacity(index, key, activeIndex, focusedSeries) {
+  const categoryMatches = activeIndex == null || index === activeIndex;
+  const seriesMatches = focusedSeries == null || key === focusedSeries;
+  return categoryMatches && seriesMatches ? 1 : .25;
+}
+export function chartSelection(rows, index, series, labelKey) {
+  if (!Number.isInteger(index) || index < 0 || index >= rows.length) return null;
+  const row = rows[index];
+  return {
+    index, label: row[labelKey],
+    values: series.map(s => ({ key: s.key, name: s.name || s.key, value: row[s.key],
+      color: s.color ? s.color(row,index) : s.fill || 'var(--chart-1)' })),
+  };
+}
