@@ -3,11 +3,11 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { BarChart3, CalendarDays, RefreshCw } from 'lucide-react';
 import Modal from '../components/Modal.jsx';
 import DashboardTooltip from '../components/dashboard/DashboardTooltip.jsx';
-import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, XAxis, YAxis } from 'recharts';
+import { Cell, Legend, Pie, PieChart, ResponsiveContainer } from 'recharts';
+import AdaptiveBarChart from '../components/dashboard/AdaptiveBarChart.jsx';
 import { api, peso, qs } from '../utils/api.js';
 import { today } from '../utils/dates.js';
 import { dashboardBounds } from '../../../shared/dashboardReport.js';
-import ChartCard from '../components/dashboard/ChartCard.jsx';
 import { EmptyState, PageHeader, Skeleton } from '../components/ui.jsx';
 
 const VALID=['month','quarter','year'];
@@ -22,8 +22,6 @@ const tones={success:'text-success-ink bg-success-soft',danger:'text-danger-ink 
 const currency=v=>peso(v||0);
 const asNumber=v=>new Intl.NumberFormat('en-PH',{maximumFractionDigits:2}).format(v||0);
 const colors=['var(--chart-1)','var(--chart-2)','var(--chart-3)','var(--chart-4)','var(--chart-5)'];
-const axis={tick:{fill:'var(--fg-muted)',fontSize:11},axisLine:false,tickLine:false};
-const bars=(rows,key,highlight)=>rows.map((row,i)=><Cell key={row.name||row.label||i} fill={highlight?.(row)||colors[i%colors.length]}/>);
 function Tile({title,value,subtitle,tone='brand',onClick}) {
   const Inner=<><div className="flex items-start justify-between gap-2"><span className="text-sm text-fg-muted">{title}</span><span className={`rounded-lg px-2 py-1 text-xs font-semibold ${tones[tone]}`}>{tone==='danger'?'Attention':tone==='success'?'Good':'Overview'}</span></div>
     <p className="num mt-3 break-all text-2xl font-semibold tracking-tight text-fg">{value}</p>
@@ -34,17 +32,11 @@ function Tile({title,value,subtitle,tone='brand',onClick}) {
 const ChartBox=({title,description,children,className=''})=><section className={`card card-pad min-w-0 ${className}`}><h2 className="section-title">{title}</h2>{description&&<p className="mt-1 text-xs text-fg-muted">{description}</p>}<div className="mt-4">{children}</div></section>;
 const Empty=({label='No invoices in this period'})=><EmptyState compact icon={BarChart3} title={label} description="Records will appear here when invoices are added."/>;
 const List=({rows=[],onOpen,empty='No matching invoices'})=><div className="max-h-72 overflow-auto">{!rows.length?<Empty label={empty}/>:<table className="w-full min-w-[360px] text-left text-sm"><thead><tr className="border-b border-line text-xs text-fg-muted"><th className="p-2">Invoice</th><th className="p-2">Client</th><th className="p-2">Due / Delivered</th><th className="p-2 text-right">Amount</th></tr></thead><tbody>{rows.map(row=><tr key={row.id} className="border-b border-line/50"><td className="p-2"><button className="font-medium text-brand-ink hover:underline" onClick={()=>onOpen(row)}>{row.invoice_no}</button></td><td className="max-w-[160px] truncate p-2">{row.client_name}</td><td className="p-2 text-xs text-fg-muted">{row.due_date||row.delivery_date||'—'}</td><td className="p-2 text-right tabular-nums">{currency(row.outstanding||row.amount_paid)}</td></tr>)}</tbody></table>}</div>;
-function MoneyBars({items=[],dataKey='value',horizontal=false,max=10}) {
+function MoneyBars({items=[],dataKey='value',horizontal=false,max=10,formatter,integer=false}) {
  const data=items.slice(0,max);
  if(!data.length)return <Empty/>;
- return <div className={horizontal?'h-[320px]':'h-[260px]'} role="img" aria-label={`Bar chart of ${dataKey}`}>
- <ResponsiveContainer width="100%" height="100%">
- <BarChart data={data} layout={horizontal?'vertical':'horizontal'} margin={{top:8,right:16,bottom:8,left:horizontal?18:0}}>
- <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 3" horizontal={!horizontal} vertical={horizontal}/>
- {horizontal?<><XAxis type="number" {...axis}/><YAxis type="category" dataKey="name" width={125} {...axis}/></>:<><XAxis dataKey="label" {...axis}/><YAxis {...axis} width={54}/></>}
- <DashboardTooltip formatter={v=>dataKey==='quantity'?asNumber(v):currency(v)}/>
- <Bar dataKey={dataKey} maxBarSize={48} radius={horizontal?[0,5,5,0]:[5,5,0,0]}>{bars(data,dataKey)}</Bar>
- </BarChart></ResponsiveContainer></div>;
+ return <AdaptiveBarChart data={data} labelKey={horizontal?'name':'label'} horizontal={horizontal} ariaLabel={`Bar chart of ${dataKey}`} formatter={formatter||(dataKey==='quantity'?asNumber:currency)} integer={integer}
+   series={[{key:dataKey,color:(_row,index)=>colors[index%colors.length]}]}/>;
 }
 const names=xs=>xs.map(x=>x.label||x.name).join(', ')||'—';
 function YearView({d,open}) {
@@ -57,8 +49,7 @@ function YearView({d,open}) {
  <Tile title="Top client" value={names(d.highlights.topClients)} subtitle={d.highlights.topClients.length?currency(d.highlights.topClients[0].value):'—'}/>
  </div>
  <ChartBox title="Monthly Sales" description="Total sales by month, including months with zero sales">
- <div className="h-[290px]" role="img" aria-label="Monthly sales column chart">
- <ResponsiveContainer><BarChart data={months} margin={{top:15,right:12,left:8,bottom:5}}><CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 3" vertical={false}/><XAxis dataKey="label" {...axis}/><YAxis {...axis} width={58}/><DashboardTooltip formatter={currency}/><Bar dataKey="value" name="Sales" radius={[5,5,0,0]} maxBarSize={48}>{months.map(m=><Cell key={m.key} fill={highKeys.has(m.key)?'var(--chart-positive)':lowKeys.has(m.key)?'var(--chart-caution)':'var(--chart-1)'}/>)}</Bar></BarChart></ResponsiveContainer></div>
+ <AdaptiveBarChart data={months} height={290} ariaLabel="Monthly sales column chart" formatter={currency} series={[{key:'value',name:'Sales',color:m=>highKeys.has(m.key)?'var(--chart-positive)':lowKeys.has(m.key)?'var(--chart-caution)':'var(--chart-1)'}]}/>
  <div className="mt-3 flex flex-wrap gap-3 text-xs text-fg-muted"><span className="text-success-ink">Highest: {names(best)} · {best.length?currency(best[0].value):'—'}</span><span className="text-warning-ink">Lowest: {names(low)} · {low.length?currency(low[0].value):'—'}</span></div></ChartBox>
  <div className="grid gap-4 lg:grid-cols-2">
  <ChartBox title="Top clients by sales"><MoneyBars items={d.clients} horizontal/><p className="mt-2 text-xs text-fg-muted">Top: {names(d.highlights.topClients)} · Lowest: {names(d.highlights.lowestClients)}</p></ChartBox>
@@ -85,7 +76,7 @@ function MonthView({d,open,onDetails}) {
  <ChartBox title="Invoice status breakdown" description="Other includes undelivered paid records and invoices without a due date">
  <div className="h-[260px]" role="img" aria-label="Invoice status donut"><ResponsiveContainer><PieChart><Pie data={donut.filter(x=>x.value>0)} dataKey="value" nameKey="name" innerRadius={62} outerRadius={90} paddingAngle={2} onClick={e=>go(String(e.name)==='Paid'?'paid':String(e.name)==='Past Due'?'overdue':'upcoming')}>{donut.filter(x=>x.value>0).map(x=><Cell key={x.name} fill={x.color}/>)}</Pie><DashboardTooltip/><Legend/></PieChart></ResponsiveContainer></div>
  <div className="flex flex-wrap gap-2">{donut.map(x=><button key={x.name} type="button" onClick={()=>go(x.name==='Paid'?'paid':x.name==='Past Due'?'overdue':'upcoming')} className="btn btn-secondary btn-sm">{x.name}: {x.value}</button>)}</div></ChartBox>
- <ChartBox title="Past due aging" description="Unpaid invoices, grouped by days overdue"><MoneyBars items={m.aging.map(x=>({...x,label:x.label,value:x.count}))}/></ChartBox>
+ <ChartBox title="Past due aging" description="Unpaid invoices, grouped by days overdue"><MoneyBars items={m.aging.map(x=>({...x,label:x.label,value:x.count}))} formatter={asNumber} integer/></ChartBox>
  </div>
  <div className="grid gap-4 lg:grid-cols-2">
  <ChartBox title={`Upcoming invoices · ${c.upcoming}`}><List rows={m.lists.upcoming} onOpen={x=>open({q:x.invoice_no})}/></ChartBox>
@@ -104,8 +95,8 @@ function QuarterView({d,open}) {
  <Tile title="Delivered" value={asNumber(q.delivery.delivered)} subtitle={`${q.delivery.pending} pending deliveries`}/>
  </div>
  <div className="grid gap-4 lg:grid-cols-2">
- <ChartBox title="Monthly sales this quarter"><div className="h-[260px]" role="img" aria-label="Three monthly sales bars with best month highlighted"><ResponsiveContainer><BarChart data={d.monthly}><CartesianGrid stroke="var(--chart-grid)" vertical={false}/><XAxis dataKey="label" {...axis}/><YAxis width={60} {...axis}/><DashboardTooltip formatter={currency}/><Bar dataKey="value" name="Sales" maxBarSize={48} radius={[5,5,0,0]}>{d.monthly.map(m=><Cell key={m.key} fill={d.highlights.bestMonths.some(best=>best.key===m.key)?'var(--chart-positive)':'var(--chart-1)'}/>)}</Bar></BarChart></ResponsiveContainer></div><p className="mt-2 text-xs text-success-ink">Best: {names(d.highlights.bestMonths)}</p></ChartBox>
- <ChartBox title="Billed vs Collected"><div className="h-[260px]" role="img" aria-label="Monthly billed and collected comparison"><ResponsiveContainer><BarChart data={d.monthly}><CartesianGrid stroke="var(--chart-grid)" vertical={false}/><XAxis dataKey="label" {...axis}/><YAxis width={60} {...axis}/><DashboardTooltip formatter={currency}/><Legend/><Bar dataKey="value" name="Billed" fill="var(--chart-1)" radius={[4,4,0,0]}/><Bar dataKey="collected" name="Collected" fill="var(--chart-positive)" radius={[4,4,0,0]}/></BarChart></ResponsiveContainer></div></ChartBox>
+ <ChartBox title="Monthly sales this quarter"><AdaptiveBarChart data={d.monthly} ariaLabel="Monthly sales bars with best month highlighted" formatter={currency} series={[{key:'value',name:'Sales',color:m=>d.highlights.bestMonths.some(best=>best.key===m.key)?'var(--chart-positive)':'var(--chart-1)'}]}/><p className="mt-2 text-xs text-success-ink">Best: {names(d.highlights.bestMonths)}</p></ChartBox>
+ <ChartBox title="Billed vs Collected"><AdaptiveBarChart data={d.monthly} ariaLabel="Monthly billed and collected comparison" formatter={currency} legend series={[{key:'value',name:'Billed',fill:'var(--chart-1)'},{key:'collected',name:'Collected',fill:'var(--chart-positive)'}]}/></ChartBox>
  <ChartBox title="Top 5 clients"><MoneyBars items={d.clients} horizontal max={5}/></ChartBox>
  <ChartBox title="Top products & services"><MoneyBars items={d.productsBySales} horizontal max={5}/></ChartBox>
  <ChartBox title="Invoice status mix"><div className="h-[230px]" role="img" aria-label="Quarterly paid unpaid and overdue invoice donut">
